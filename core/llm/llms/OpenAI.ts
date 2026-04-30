@@ -472,13 +472,19 @@ class OpenAI extends BaseLLM {
         // tooling works with them as a inference provider once this is set to true.
         // https://docs.fireworks.ai/guides/function-calling#openai-compatibility
         body.parallel_tool_calls = true;
-      }
-      // To ensure schema adherence: https://platform.openai.com/docs/guides/function-calling#parallel-function-calling-and-structured-outputs
-      // In practice, setting this to true and asking for multiple tool calls
-      // leads to "arguments" being something like '{"file": "test.ts"}{"file": "test.js"}'
-      // o3 does not support this
-      if (!body.model.startsWith("o3")) {
-        body.parallel_tool_calls = false;
+      } else {
+        // Only set parallel_tool_calls for the official OpenAI API.
+        // OpenAI-compatible servers (e.g. Ollama) don't support this field and
+        // may silently drop tools when it is present.
+        // To ensure schema adherence: https://platform.openai.com/docs/guides/function-calling#parallel-function-calling-and-structured-outputs
+        // In practice, setting this to true and asking for multiple tool calls
+        // leads to "arguments" being something like '{"file": "test.ts"}{"file": "test.js"}'
+        // o3 does not support this
+        const isOfficialOpenAI =
+          new URL(this.apiBase!).host === "api.openai.com";
+        if (isOfficialOpenAI && !body.model.startsWith("o3")) {
+          body.parallel_tool_calls = false;
+        }
       }
     }
 
